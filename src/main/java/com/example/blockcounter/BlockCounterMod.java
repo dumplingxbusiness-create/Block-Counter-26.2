@@ -31,7 +31,7 @@ public class BlockCounterMod implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath("blockcounter", "counter"), (graphics, deltaTracker) -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.gui.screen() instanceof BlockCounterScreen) return; // the screen draws it itself
-                    if (mc.options.hideGui || !Config.I.visible) return;
+                    if (!Config.I.visible) return;
                     HudRenderer.draw(graphics, false);
                 });
 
