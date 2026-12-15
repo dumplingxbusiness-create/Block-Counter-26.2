@@ -25,10 +25,10 @@ public class BlockCounterMod implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("blockcounter", "main"));
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.blockcounter.open", InputConstants.Type.KEYSYM, InputConstants.KEY_K, category));
+                "key.blockcounter.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath("blockcounter", "counter"), (graphics, deltaTracker) -> {
+                Identifier.fromNamespaceAndPath("blockcounter", "counter"), graphics -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.gui.screen() instanceof BlockCounterScreen) return; // the screen draws it itself
                     if (!Config.I.visible) return;
