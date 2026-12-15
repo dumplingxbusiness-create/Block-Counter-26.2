@@ -33,17 +33,15 @@ public class Tracker {
     }
 
     public static void onPlaced(String placedId) {
+        Config.I.own.merge(placedId, 1, Integer::sum); // own counter counts every block
+        Config.I.dirty = true;
         if (placedId.equals(id)) pending++;
     }
 
-    /** Vanilla statistic plus placements not yet synced. */
-    public static int raw() {
-        return lastV + pending;
-    }
-
+    /** The number shown on the panel for the given block. */
     public static int total(String blockId) {
+        if (!Config.I.useServerStats) return Config.I.own.getOrDefault(blockId, 0);
         if (!blockId.equals(id)) return 0;
-        // Config.counts holds the "reset" offset for each block
-        return Math.max(0, raw() - Config.I.counts.getOrDefault(blockId, 0));
+        return Math.max(0, lastV + pending); // vanilla statistic plus placements not yet synced
     }
 }
