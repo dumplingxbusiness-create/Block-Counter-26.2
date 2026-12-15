@@ -25,6 +25,7 @@ public class BlockCounterScreen extends Screen {
     private EditBox search;
     private Button blockBtn, modeBtn, resetBtn, hudBtn, doneBtn;
     private boolean open = false;
+    private String query = "";
     private int scroll = 0;
     private List<Entry> filtered = new ArrayList<>();
     private boolean dragging = false;
@@ -78,59 +79,54 @@ public class BlockCounterScreen extends Screen {
         blockBtn = addRenderableWidget(Button.builder(blockLabel(), b -> setOpen(!open))
                 .bounds(cx - 100, top + 14, 200, 20).build());
 
-        search = new EditBox(this.font, cx - 100, top + 38, 200, 18, Component.literal("Search"));
-        search.setMaxLength(50);
-        search.setResponder(s -> refilter());
-        addRenderableWidget(search);
+        if (open) {
+            // dropdown open: show only the search box (the list is drawn in extractRenderState)
+            search = new EditBox(this.font, cx - 100, top + 38, 200, 18, Component.literal("Search"));
+            search.setMaxLength(50);
+            search.setValue(query);
+            search.setResponder(s -> {
+                query = s;
+                refilter();
+            });
+            addRenderableWidget(search);
+        } else {
+            search = null;
 
-        modeBtn = addRenderableWidget(Button.builder(modeLabel(), b -> {
-            Config.I.useServerStats = !Config.I.useServerStats;
-            Config.I.dirty = true;
-            b.setMessage(modeLabel());
+            modeBtn = addRenderableWidget(Button.builder(modeLabel(), b -> {
+                Config.I.useServerStats = !Config.I.useServerStats;
+                Config.I.dirty = true;
+                b.setMessage(modeLabel());
+                resetBtn.active = !Config.I.useServerStats;
+            }).bounds(cx - 100, top + 40, 200, 20).build());
+
+            resetBtn = addRenderableWidget(Button.builder(Component.literal("Reset counter"), b -> {
+                Config.I.own.put(Config.I.trackedBlock, 0);
+                Config.I.dirty = true;
+            }).bounds(cx - 100, top + 66, 98, 20).build());
             resetBtn.active = !Config.I.useServerStats;
-        }).bounds(cx - 100, top + 40, 200, 20).build());
 
-        resetBtn = addRenderableWidget(Button.builder(Component.literal("Reset counter"), b -> {
-            Config.I.own.put(Config.I.trackedBlock, 0);
-            Config.I.dirty = true;
-        }).bounds(cx - 100, top + 66, 98, 20).build());
-        resetBtn.active = !Config.I.useServerStats;
+            hudBtn = addRenderableWidget(Button.builder(hudLabel(), b -> {
+                Config.I.visible = !Config.I.visible;
+                b.setMessage(hudLabel());
+                Config.I.dirty = true;
+            }).bounds(cx + 2, top + 66, 98, 20).build());
 
-        hudBtn = addRenderableWidget(Button.builder(hudLabel(), b -> {
-            Config.I.visible = !Config.I.visible;
-            b.setMessage(hudLabel());
-            Config.I.dirty = true;
-        }).bounds(cx + 2, top + 66, 98, 20).build());
-
-        doneBtn = addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(cx - 50, top + 92, 100, 20).build());
+            doneBtn = addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
+                    .bounds(cx - 50, top + 92, 100, 20).build());
+        }
 
         refilter();
-        applyVisibility();
     }
 
     private void setOpen(boolean o) {
         open = o;
-        if (o) {
-            search.setValue("");
-            refilter();
-            setFocused(search);
-        } else {
-            setFocused(null);
-        }
-        applyVisibility();
-    }
-
-    private void applyVisibility() {
-        search.visible = open;
-        modeBtn.visible = !open;
-        resetBtn.visible = !open;
-        hudBtn.visible = !open;
-        doneBtn.visible = !open;
+        if (o) query = "";
+        rebuildWidgets(); // re-runs init() with the new state
+        if (o && search != null) setFocused(search);
     }
 
     private void refilter() {
-        String q = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
+        String q = query.trim().toLowerCase(Locale.ROOT);
         List<Entry> out = new ArrayList<>();
         for (Entry e : all()) {
             if (q.isEmpty() || e.lower().contains(q)) out.add(e);
@@ -142,13 +138,14 @@ public class BlockCounterScreen extends Screen {
     private void select(Entry e) {
         Config.I.trackedBlock = e.id();
         Config.I.dirty = true;
-        blockBtn.setMessage(blockLabel());
         setOpen(false);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(ctx, mouseX, mouseY, delta); // draws background and widgets
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        super.extractRenderState(ctx); // draws background and widgets
+        int mouseX = (int) ctx.mouseX();
+        int mouseY = (int) ctx.mouseY();
 
         int cx = this.width / 2;
         int top = topY();
