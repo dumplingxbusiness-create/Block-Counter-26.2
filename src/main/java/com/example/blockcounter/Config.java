@@ -21,27 +21,18 @@ public class Config {
     public int x = 6;
     public int y = 6;
     public boolean visible = true;
-    public Map<String, Integer> counts = new HashMap<>();
+    public boolean useServerStats = true;   // true = vanilla statistic, false = own resettable counter
+    public Map<String, Integer> own = new HashMap<>(); // own counter per block
 
     public transient boolean dirty = false;
 
-    public int countOf(String id) {
-        return counts.getOrDefault(id, 0);
-    }
-
-    public void increment(String id) {
-        counts.merge(id, 1, Integer::sum);
-        dirty = true;
-    }
-
     public static void load() {
-        // (counts is now used as reset offsets)
         try {
             if (Files.exists(FILE)) {
                 try (Reader r = Files.newBufferedReader(FILE)) {
                     Config c = GSON.fromJson(r, Config.class);
                     if (c != null) {
-                        if (c.counts == null) c.counts = new HashMap<>();
+                        if (c.own == null) c.own = new HashMap<>();
                         if (c.trackedBlock == null) c.trackedBlock = "minecraft:obsidian";
                         I = c;
                     }
