@@ -44,6 +44,6 @@ public class HudRenderer {
             name = name.substring(0, name.length() - 1);
         }
         g.text(font, name, x + 28, y + 6, 0xFFFFFFFF, true);
-        g.text(font, "Placed: " + Tracker.total(id), x + 28, y + 19, 0xFF55FF55, true);
+        g.text(font, (Config.I.useServerStats ? "Placed: " : "Counted: ") + Tracker.total(id), x + 28, y + 19, 0xFF55FF55, true);
     }
 }
