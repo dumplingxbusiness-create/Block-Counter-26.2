@@ -17,5 +17,5 @@ jobs:
       - run: gradle build
       - uses: actions/upload-artifact@v4
         with:
-          name: blockcounter-mod
+          name: blockcounter-26.4
           path: build/libs/blockcounter-1.0.0.jar
