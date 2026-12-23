@@ -28,7 +28,7 @@ public class BlockCounterMod implements ClientModInitializer {
                 "key.blockcounter.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
 
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath("blockcounter", "counter"), graphics -> {
+                Identifier.fromNamespaceAndPath("blockcounter", "counter"), (graphics, deltaTracker) -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.gui.screen() instanceof BlockCounterScreen) return; // the screen draws it itself
                     if (!Config.I.visible) return;
