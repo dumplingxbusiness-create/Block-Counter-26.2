@@ -142,10 +142,8 @@ public class BlockCounterScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx) {
-        super.extractRenderState(ctx); // draws background and widgets
-        int mouseX = (int) ctx.mouseX();
-        int mouseY = (int) ctx.mouseY();
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(ctx, mouseX, mouseY, delta); // draws background and widgets
 
         int cx = this.width / 2;
         int top = topY();
