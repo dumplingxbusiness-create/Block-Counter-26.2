@@ -1,13 +1,11 @@
 package com.example.blockcounter;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.block.Block;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 
 public class HudRenderer {
     public static final int W = 120;
@@ -15,8 +13,8 @@ public class HudRenderer {
 
     public static Block trackedBlock() {
         Identifier id = Identifier.tryParse(Config.I.trackedBlock);
-        if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) return Blocks.OBSIDIAN;
-        return BuiltInRegistries.BLOCK.getValue(id);
+        if (id == null || !Registries.BLOCK.containsId(id)) return net.minecraft.block.Blocks.OBSIDIAN;
+        return Registries.BLOCK.get(id);
     }
 
     /** Keeps the panel fully on screen. */
@@ -25,25 +23,28 @@ public class HudRenderer {
         Config.I.y = Math.max(0, Math.min(Config.I.y, screenH - H));
     }
 
-    public static void draw(GuiGraphicsExtractor g, boolean editing) {
-        Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
-        clamp(g.guiWidth(), g.guiHeight());
+    public static void draw(DrawContext ctx, boolean editing) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        clamp(ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
         int x = Config.I.x, y = Config.I.y;
 
         Block block = trackedBlock();
-        String id = BuiltInRegistries.BLOCK.getKey(block).toString();
+        String id = Registries.BLOCK.getId(block).toString();
 
-        g.fill(x, y, x + W, y + H, 0xAA000000);
-        g.outline(x, y, W, H, editing ? 0xFFFFFFFF : 0x66FFFFFF);
+        ctx.fill(x, y, x + W, y + H, 0xAA000000);
+        int border = editing ? 0xFFFFFFFF : 0x66FFFFFF;
+        ctx.fill(x, y, x + W, y + 1, border);
+        ctx.fill(x, y + H - 1, x + W, y + H, border);
+        ctx.fill(x, y + 1, x + 1, y + H - 1, border);
+        ctx.fill(x + W - 1, y + 1, x + W, y + H - 1, border);
 
-        g.item(new ItemStack(block.asItem()), x + 6, y + 9);
+        ctx.drawItem(new ItemStack(block.asItem()), x + 6, y + 9);
 
         String name = block.getName().getString();
-        while (name.length() > 1 && font.width(name) > W - 34) {
-            name = name.substring(0, name.length() - 1);
+        if (mc.textRenderer.getWidth(name) > W - 34) {
+            name = mc.textRenderer.trimToWidth(name, W - 40) + "…";
         }
-        g.text(font, name, x + 28, y + 6, 0xFFFFFFFF, true);
-        g.text(font, (Config.I.useServerStats ? "Placed: " : "Counted: ") + Tracker.total(id), x + 28, y + 19, 0xFF55FF55, true);
+        ctx.drawText(mc.textRenderer, name, x + 28, y + 6, 0xFFFFFFFF, true);
+        ctx.drawText(mc.textRenderer, (Config.I.useServerStats ? "Placed: " : "Counted: ") + Tracker.total(id), x + 28, y + 19, 0xFF55FF55, true);
     }
 }
