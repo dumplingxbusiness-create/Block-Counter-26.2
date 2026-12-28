@@ -1,10 +1,10 @@
 package com.example.blockcounter;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
-import net.minecraft.stats.Stats;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.block.Block;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.network.packet.c2s.play.ClientStatusC2SPacket;
+import net.minecraft.registry.Registries;
+import net.minecraft.stat.Stats;
 
 /** Reads the vanilla "Times Used" statistic and adds placements made since the last sync. */
 public class Tracker {
@@ -13,11 +13,11 @@ public class Tracker {
     private static int pending = 0;
     private static int timer = 0;
 
-    public static void tick(Minecraft mc) {
-        if (mc.player == null || mc.getConnection() == null) return;
+    public static void tick(MinecraftClient mc) {
+        if (mc.player == null || mc.getNetworkHandler() == null) return;
         Block b = HudRenderer.trackedBlock();
-        String cur = BuiltInRegistries.BLOCK.getKey(b).toString();
-        int v = mc.player.getStats().getValue(Stats.ITEM_USED, b.asItem());
+        String cur = Registries.BLOCK.getId(b).toString();
+        int v = mc.player.getStatHandler().getStat(Stats.USED, b.asItem());
         if (!cur.equals(id)) {
             id = cur;
             lastV = v;
@@ -28,7 +28,7 @@ public class Tracker {
         }
         if (++timer >= 40) { // ask the server for fresh statistics every 2 seconds
             timer = 0;
-            mc.getConnection().send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS));
+            mc.getNetworkHandler().sendPacket(new ClientStatusC2SPacket(ClientStatusC2SPacket.Mode.REQUEST_STATS));
         }
     }
 
