@@ -1,44 +1,43 @@
 package com.example.blockcounter;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class BlockCounterMod implements ClientModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("blockcounter");
-    private static KeyMapping openKey;
+    private static final KeyBinding.Category CATEGORY =
+            KeyBinding.Category.create(Identifier.of("blockcounter", "main"));
+    private static KeyBinding openKey;
     private int saveTimer = 0;
 
     @Override
     public void onInitializeClient() {
         Config.load();
 
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath("blockcounter", "main"));
-        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.blockcounter.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
+        openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.blockcounter.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
 
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath("blockcounter", "counter"), (graphics, deltaTracker) -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc.gui.screen() instanceof BlockCounterScreen) return; // the screen draws it itself
-                    if (!Config.I.visible) return;
-                    HudRenderer.draw(graphics, false);
-                });
+        HudElementRegistry.addLast(Identifier.of("blockcounter", "counter"), (ctx, tickCounter) -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.currentScreen instanceof BlockCounterScreen) return; // the screen draws it itself
+            if (mc.options.hudHidden || !Config.I.visible) return;
+            HudRenderer.draw(ctx, false);
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Tracker.tick(mc);
-            while (openKey.consumeClick()) {
-                if (mc.gui.screen() == null) mc.gui.setScreen(new BlockCounterScreen());
+            while (openKey.wasPressed()) {
+                if (mc.currentScreen == null) mc.setScreen(new BlockCounterScreen());
             }
             if (++saveTimer >= 200) {
                 saveTimer = 0;
