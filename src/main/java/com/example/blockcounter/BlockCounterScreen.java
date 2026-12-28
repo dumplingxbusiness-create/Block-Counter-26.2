@@ -1,15 +1,15 @@
 package com.example.blockcounter;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.block.Block;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,25 +22,24 @@ public class BlockCounterScreen extends Screen {
     private static List<Entry> ALL = null;
     private static final int ROW_H = 18, ROWS = 6, LIST_W = 200;
 
-    private EditBox search;
-    private Button blockBtn, modeBtn, resetBtn, hudBtn, doneBtn;
+    private TextFieldWidget search;
+    private ButtonWidget blockBtn, modeBtn, resetBtn, hudBtn, doneBtn;
     private boolean open = false;
-    private String query = "";
     private int scroll = 0;
     private List<Entry> filtered = new ArrayList<>();
     private boolean dragging = false;
     private int dragOffX, dragOffY;
 
     public BlockCounterScreen() {
-        super(Component.literal("Block Counter"));
+        super(Text.literal("Block Counter"));
     }
 
     private static List<Entry> all() {
         if (ALL == null) {
             List<Entry> l = new ArrayList<>();
-            for (Block b : BuiltInRegistries.BLOCK) {
+            for (Block b : Registries.BLOCK) {
                 if (b.asItem() == Items.AIR) continue; // blocks you can't hold/place
-                String id = BuiltInRegistries.BLOCK.getKey(b).toString();
+                String id = Registries.BLOCK.getId(b).toString();
                 String name = b.getName().getString();
                 l.add(new Entry(b, id, name, (name + " " + id).toLowerCase(Locale.ROOT)));
             }
@@ -51,82 +50,87 @@ public class BlockCounterScreen extends Screen {
     }
 
     private int topY() {
-        return Math.max(24, this.height / 2 - 70);
+        return Math.max(24, height / 2 - 70);
     }
 
     private String fit(String s, int maxW) {
-        while (s.length() > 1 && this.font.width(s) > maxW) s = s.substring(0, s.length() - 1);
+        while (s.length() > 1 && textRenderer.getWidth(s) > maxW) s = s.substring(0, s.length() - 1);
         return s;
     }
 
-    private Component blockLabel() {
-        return Component.literal(fit("Block: " + HudRenderer.trackedBlock().getName().getString(), 188));
+    private Text blockLabel() {
+        return Text.literal(fit("Block: " + HudRenderer.trackedBlock().getName().getString(), 188));
     }
 
-    private Component modeLabel() {
-        return Component.literal("Counter: " + (Config.I.useServerStats ? "Server statistic" : "My own count"));
+    private Text modeLabel() {
+        return Text.literal("Counter: " + (Config.I.useServerStats ? "Server statistic" : "My own count"));
     }
 
-    private Component hudLabel() {
-        return Component.literal("HUD: " + (Config.I.visible ? "Shown" : "Hidden"));
+    private Text hudLabel() {
+        return Text.literal("HUD: " + (Config.I.visible ? "Shown" : "Hidden"));
     }
 
     @Override
     protected void init() {
-        int cx = this.width / 2;
+        int cx = width / 2;
         int top = topY();
 
-        blockBtn = addRenderableWidget(Button.builder(blockLabel(), b -> setOpen(!open))
-                .bounds(cx - 100, top + 14, 200, 20).build());
+        blockBtn = addDrawableChild(ButtonWidget.builder(blockLabel(), b -> setOpen(!open))
+                .dimensions(cx - 100, top + 14, 200, 20).build());
 
-        if (open) {
-            // dropdown open: show only the search box (the list is drawn in extractRenderState)
-            search = new EditBox(this.font, cx - 100, top + 38, 200, 18, Component.literal("Search"));
-            search.setMaxLength(50);
-            search.setValue(query);
-            search.setResponder(s -> {
-                query = s;
-                refilter();
-            });
-            addRenderableWidget(search);
-        } else {
-            search = null;
+        search = new TextFieldWidget(textRenderer, cx - 100, top + 38, 200, 18, Text.literal("Search"));
+        search.setMaxLength(50);
+        search.setChangedListener(s -> refilter());
+        addDrawableChild(search);
 
-            modeBtn = addRenderableWidget(Button.builder(modeLabel(), b -> {
-                Config.I.useServerStats = !Config.I.useServerStats;
-                Config.I.dirty = true;
-                b.setMessage(modeLabel());
-                resetBtn.active = !Config.I.useServerStats;
-            }).bounds(cx - 100, top + 40, 200, 20).build());
-
-            resetBtn = addRenderableWidget(Button.builder(Component.literal("Reset counter"), b -> {
-                Config.I.own.put(Config.I.trackedBlock, 0);
-                Config.I.dirty = true;
-            }).bounds(cx - 100, top + 66, 98, 20).build());
+        modeBtn = addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
+            Config.I.useServerStats = !Config.I.useServerStats;
+            Config.I.dirty = true;
+            b.setMessage(modeLabel());
             resetBtn.active = !Config.I.useServerStats;
+        }).dimensions(cx - 100, top + 40, 200, 20).build());
 
-            hudBtn = addRenderableWidget(Button.builder(hudLabel(), b -> {
-                Config.I.visible = !Config.I.visible;
-                b.setMessage(hudLabel());
-                Config.I.dirty = true;
-            }).bounds(cx + 2, top + 66, 98, 20).build());
+        resetBtn = addDrawableChild(ButtonWidget.builder(Text.literal("Reset counter"), b -> {
+            Config.I.own.put(Config.I.trackedBlock, 0);
+            Config.I.dirty = true;
+        }).dimensions(cx - 100, top + 66, 98, 20).build());
+        resetBtn.active = !Config.I.useServerStats;
 
-            doneBtn = addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                    .bounds(cx - 50, top + 92, 100, 20).build());
-        }
+        hudBtn = addDrawableChild(ButtonWidget.builder(hudLabel(), b -> {
+            Config.I.visible = !Config.I.visible;
+            b.setMessage(hudLabel());
+            Config.I.dirty = true;
+        }).dimensions(cx + 2, top + 66, 98, 20).build());
+
+        doneBtn = addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close())
+                .dimensions(cx - 50, top + 92, 100, 20).build());
 
         refilter();
+        applyVisibility();
     }
 
     private void setOpen(boolean o) {
         open = o;
-        if (o) query = "";
-        rebuildWidgets(); // re-runs init() with the new state
-        if (o && search != null) setFocused(search);
+        if (o) {
+            search.setText("");
+            refilter();
+            setFocused(search);
+        } else {
+            setFocused(null);
+        }
+        applyVisibility();
+    }
+
+    private void applyVisibility() {
+        search.visible = open;
+        modeBtn.visible = !open;
+        resetBtn.visible = !open;
+        hudBtn.visible = !open;
+        doneBtn.visible = !open;
     }
 
     private void refilter() {
-        String q = query.trim().toLowerCase(Locale.ROOT);
+        String q = search == null ? "" : search.getText().trim().toLowerCase(Locale.ROOT);
         List<Entry> out = new ArrayList<>();
         for (Entry e : all()) {
             if (q.isEmpty() || e.lower().contains(q)) out.add(e);
@@ -138,24 +142,26 @@ public class BlockCounterScreen extends Screen {
     private void select(Entry e) {
         Config.I.trackedBlock = e.id();
         Config.I.dirty = true;
+        blockBtn.setMessage(blockLabel());
         setOpen(false);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(ctx, mouseX, mouseY, delta); // draws background and widgets
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta); // draws background and widgets (no extra renderBackground!)
 
-        int cx = this.width / 2;
+        int cx = width / 2;
         int top = topY();
-        ctx.text(this.font, "Block Counter", cx - this.font.width("Block Counter") / 2, top - 10, 0xFFFFFFFF, true);
+        ctx.drawCenteredTextWithShadow(textRenderer, "Block Counter", cx, top - 10, 0xFFFFFFFF);
 
         HudRenderer.draw(ctx, true); // panel is always shown while editing
 
         if (!open) {
-            ctx.text(this.font, "Drag the panel to move it", cx - this.font.width("Drag the panel to move it") / 2, top + 120, 0xFFFFFF55, true);
-            String note = Config.I.useServerStats ? "Server statistic can't be reset - switch to My own count"
-                    : "My own count starts at 0 and can be reset";
-            ctx.text(this.font, note, cx - this.font.width(note) / 2, top + 132, 0xFFAAAAAA, true);
+            ctx.drawCenteredTextWithShadow(textRenderer, "Drag the panel to move it", cx, top + 120, 0xFFFFFF55);
+            ctx.drawCenteredTextWithShadow(textRenderer,
+                    Config.I.useServerStats ? "Server statistic can't be reset - switch to My own count"
+                            : "My own count starts at 0 and can be reset",
+                    cx, top + 132, 0xFFAAAAAA);
             return;
         }
 
@@ -164,7 +170,7 @@ public class BlockCounterScreen extends Screen {
         ctx.fill(lx, ly, lx + LIST_W, ly + ROWS * ROW_H, 0xF0101010);
 
         if (filtered.isEmpty()) {
-            ctx.text(this.font, "No blocks found", lx + 6, ly + 6, 0xFFFF5555, true);
+            ctx.drawTextWithShadow(textRenderer, "No blocks found", lx + 6, ly + 6, 0xFFFF5555);
         }
         for (int r = 0; r < ROWS; r++) {
             int idx = scroll + r;
@@ -173,9 +179,9 @@ public class BlockCounterScreen extends Screen {
             int ry = ly + r * ROW_H;
             boolean hover = mouseX >= lx && mouseX < lx + LIST_W - 6 && mouseY >= ry && mouseY < ry + ROW_H;
             if (hover) ctx.fill(lx, ry, lx + LIST_W - 6, ry + ROW_H, 0x66FFFFFF);
-            ctx.item(new ItemStack(e.block().asItem()), lx + 2, ry + 1);
+            ctx.drawItem(new ItemStack(e.block().asItem()), lx + 2, ry + 1);
             int color = e.id().equals(Config.I.trackedBlock) ? 0xFF55FF55 : 0xFFFFFFFF;
-            ctx.text(this.font, fit(e.name(), LIST_W - 32), lx + 22, ry + 5, color, true);
+            ctx.drawTextWithShadow(textRenderer, fit(e.name(), LIST_W - 32), lx + 22, ry + 5, color);
         }
         if (filtered.size() > ROWS) {
             int trackH = ROWS * ROW_H;
@@ -184,8 +190,8 @@ public class BlockCounterScreen extends Screen {
             ctx.fill(lx + LIST_W - 4, ly, lx + LIST_W - 1, ly + trackH, 0xFF333333);
             ctx.fill(lx + LIST_W - 4, thumbY, lx + LIST_W - 1, thumbY + thumbH, 0xFFAAAAAA);
         }
-        ctx.text(this.font, filtered.size() + " blocks - scroll or type to search",
-                lx, ly + ROWS * ROW_H + 4, 0xFFAAAAAA, true);
+        ctx.drawTextWithShadow(textRenderer, filtered.size() + " blocks - scroll or type to search",
+                lx, ly + ROWS * ROW_H + 4, 0xFFAAAAAA);
     }
 
     private boolean overPanel(double mx, double my) {
@@ -194,10 +200,10 @@ public class BlockCounterScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+    public boolean mouseClicked(Click click, boolean doubled) {
         if (open) {
             double mx = click.x(), my = click.y();
-            int lx = this.width / 2 - 100, ly = topY() + 58;
+            int lx = width / 2 - 100, ly = topY() + 58;
             if (click.button() == 0 && mx >= lx && mx < lx + LIST_W && my >= ly && my < ly + ROWS * ROW_H) {
                 int idx = scroll + (int) ((my - ly) / ROW_H);
                 if (idx < filtered.size()) select(filtered.get(idx));
@@ -227,7 +233,7 @@ public class BlockCounterScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         if (dragging) {
             Config.I.x = (int) click.x() - dragOffX;
             Config.I.y = (int) click.y() - dragOffY;
@@ -239,7 +245,7 @@ public class BlockCounterScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent click) {
+    public boolean mouseReleased(Click click) {
         if (dragging && click.button() == 0) {
             dragging = false;
             Config.save();
@@ -249,13 +255,13 @@ public class BlockCounterScreen extends Screen {
     }
 
     @Override
-    public void onClose() {
+    public void close() {
         Config.save();
-        super.onClose();
+        super.close();
     }
 
     @Override
-    public boolean isPauseScreen() {
+    public boolean shouldPause() {
         return false;
     }
 }
